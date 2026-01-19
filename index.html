@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>溫暖傳遞 Kindness Connect</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel (for JSX) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Microsoft JhengHei, sans-serif;
+            background-color: #f8fafc;
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Hide scrollbar for cleaner look */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Toast Component for Notifications
+        const Toast = ({ message, onClose }) => (
+            <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-full shadow-lg flex items-center gap-2 animate-fade-in z-50">
+                <i className="ph-fill ph-check-circle text-green-400 text-xl"></i>
+                <span>{message}</span>
+            </div>
+        );
+
+        const App = () => {
+            const [currentView, setCurrentView] = useState('home'); // home, needHelp, giveHelp, resources
+            const [mood, setMood] = useState(null);
+            const [messages, setMessages] = useState([
+                { id: 1, text: "別忘了，你已經做得很好了！", author: "來自台北的某人", likes: 12 },
+                { id: 2, text: "即使是烏雲密布的日子，太陽依然在雲層後面。", author: "小太陽", likes: 8 },
+                { id: 3, text: "深呼吸，這一切都會過去的。", author: "靜心", likes: 24 },
+                { id: 4, text: "你不孤單，我們都在。", author: "路人甲", likes: 5 },
+            ]);
+            const [newMessage, setNewMessage] = useState("");
+            const [newAuthor, setNewAuthor] = useState("");
+            const [toast, setToast] = useState(null);
+
+            const showToast = (msg) => {
+                setToast(msg);
+                setTimeout(() => setToast(null), 3000);
+            };
+
+            // 模擬的心情急救包資料
+            const moodKits = {
+                anxious: {
+                    title: "感到焦慮",
+                    icon: "ph-cloud-rain",
+                    color: "bg-blue-50",
+                    textColor: "text-blue-500",
+                    advice: [
+                        { type: "action", text: "試著做 '4-7-8' 呼吸法：吸氣4秒，憋氣7秒，吐氣8秒。", icon: "ph-book-open" },
+                        { type: "music", text: "聽一首沒有歌詞的輕音樂或白噪音。", icon: "ph-music-note" },
+                        { type: "thought", text: "焦慮是對未來的擔憂，試著回到當下，看看周圍有什麼顏色的東西？", icon: "ph-smiley" }
+                    ]
+                },
+                lonely: {
+                    title: "感到孤單",
+                    icon: "ph-smiley-sad",
+                    color: "bg-indigo-50",
+                    textColor: "text-indigo-500",
+                    advice: [
+                        { type: "action", text: "抱一個抱枕，或者給自己泡一杯熱茶。", icon: "ph-coffee" },
+                        { type: "thought", text: "孤單不代表被遺忘，這是一個與自己對話的好機會。", icon: "ph-heart" },
+                        { type: "action", text: "去看看窗外的天空，我們都共享著同一片天空。", icon: "ph-sun" }
+                    ]
+                },
+                sad: {
+                    title: "感到低落",
+                    icon: "ph-cloud-rain",
+                    color: "bg-gray-50",
+                    textColor: "text-gray-500",
+                    advice: [
+                        { type: "action", text: "允許自己哭出來，眼淚是心靈的排毒。", icon: "ph-cloud-rain" },
+                        { type: "action", text: "寫下三件雖然很小，但今天發生還算不錯的事。", icon: "ph-book-open" },
+                        { type: "thought", text: "情緒像天氣一樣會變化，這場雨終會停的。", icon: "ph-sun" }
+                    ]
+                }
+            };
+
+            const handleSendMessage = (e) => {
+                e.preventDefault();
+                if (!newMessage.trim()) return;
+                
+                const newMsgObj = {
+                    id: Date.now(),
+                    text: newMessage,
+                    author: newAuthor || "匿名好心人",
+                    likes: 0
+                };
+                
+                setMessages([newMsgObj, ...messages]);
+                setNewMessage("");
+                setNewAuthor("");
+                showToast("暖心留言已送出！感謝你的善意。");
+            };
+
+            const handleLike = (id) => {
+                setMessages(messages.map(msg => 
+                    msg.id === id ? { ...msg, likes: msg.likes + 1 } : msg
+                ));
+            };
+
+            // Navigation Component
+            const NavBar = () => (
+                <nav className="bg-white shadow-sm p-4 sticky top-0 z-40">
+                    <div className="max-w-md mx-auto flex justify-between items-center">
+                        <div 
+                            className="font-bold text-xl text-orange-500 flex items-center cursor-pointer select-none"
+                            onClick={() => {setCurrentView('home'); setMood(null);}}
+                        >
+                            <i className="ph-fill ph-heart mr-2 text-2xl"></i>
+                            溫暖傳遞
+                        </div>
+                        {currentView !== 'home' && (
+                            <button 
+                                onClick={() => {setCurrentView('home'); setMood(null);}}
+                                className="text-gray-500 hover:text-orange-500 transition-colors"
+                            >
+                                <i className="ph-bold ph-caret-left text-2xl"></i>
+                            </button>
+                        )}
+                    </div>
+                </nav>
+            );
+
+            // View: Home
+            const HomeView = () => (
+                <div className="flex flex-col gap-6 animate-fade-in">
+                    <div className="text-center py-8">
+                        <h1 className="text-3xl font-bold text-gray-800 mb-2">今天還好嗎？</h1>
+                        <p className="text-gray-500">無論你需要力量，還是願意分享溫暖，這裡都在。</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4">
+                        <button 
+                            onClick={() => setCurrentView('needHelp')}
+                            className="bg-orange-100 hover:bg-orange-200 text-orange-700 p-8 rounded-2xl flex flex-col items-center gap-3 transition-all transform hover:scale-[1.02] active:scale-95 shadow-sm"
+                        >
+                            <div className="bg-white p-4 rounded-full shadow-sm">
+                                <i className="ph-fill ph-heart text-orange-500 text-3xl"></i>
+                            </div>
+                            <span className="text-xl font-bold">我需要一點力量</span>
+                            <span className="text-sm opacity-75">尋求安慰與建議</span>
+                        </button>
+
+                        <button 
+                            onClick={() => setCurrentView('giveHelp')}
+                            className="bg-rose-100 hover:bg-rose-200 text-rose-700 p-8 rounded-2xl flex flex-col items-center gap-3 transition-all transform hover:scale-[1.02] active:scale-95 shadow-sm"
+                        >
+                            <div className="bg-white p-4 rounded-full shadow-sm">
+                                <i className="ph-fill ph-chat-circle text-rose-500 text-3xl"></i>
+                            </div>
+                            <span className="text-xl font-bold">我想分享溫暖</span>
+                            <span className="text-sm opacity-75">寫下鼓勵的話語</span>
+                        </button>
+
+                        <button 
+                            onClick={() => setCurrentView('resources')}
+                            className="bg-sky-50 hover:bg-sky-100 text-sky-700 p-6 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-sm active:bg-sky-200"
+                        >
+                            <i className="ph-fill ph-phone text-xl"></i>
+                            <span className="font-semibold">專業求助資源</span>
+                        </button>
+                    </div>
+
+                    <div className="mt-8 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                        <h3 className="font-bold text-gray-700 mb-4 flex items-center">
+                            <i className="ph-fill ph-sun mr-2 text-yellow-500 text-xl"></i> 每日一句
+                        </h3>
+                        <p className="text-gray-600 italic text-lg leading-relaxed">
+                            "世界上最美麗的事物看不見也摸不著，必須用心去感受。" — 海倫·凱勒
+                        </p>
+                    </div>
+                </div>
+            );
+
+            // View: Need Help
+            const NeedHelpView = () => {
+                if (!mood) {
+                    return (
+                        <div className="animate-fade-in">
+                            <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">現在感覺如何？</h2>
+                            <div className="grid grid-cols-1 gap-4">
+                                <button onClick={() => setMood('anxious')} className="p-6 rounded-xl bg-blue-50 text-blue-700 font-semibold flex items-center gap-4 hover:bg-blue-100 transition-colors">
+                                    <i className="ph-bold ph-cloud-rain text-2xl"></i> 我感到焦慮不安
+                                </button>
+                                <button onClick={() => setMood('lonely')} className="p-6 rounded-xl bg-indigo-50 text-indigo-700 font-semibold flex items-center gap-4 hover:bg-indigo-100 transition-colors">
+                                    <i className="ph-bold ph-smiley-sad text-2xl"></i> 我覺得很孤單
+                                </button>
+                                <button onClick={() => setMood('sad')} className="p-6 rounded-xl bg-gray-100 text-gray-700 font-semibold flex items-center gap-4 hover:bg-gray-200 transition-colors">
+                                    <i className="ph-bold ph-cloud-rain text-2xl"></i> 我心情很低落
+                                </button>
+                            </div>
+                        </div>
+                    );
+                }
+
+                const kit = moodKits[mood];
+                return (
+                    <div className="animate-fade-in pb-10">
+                        <div className={`${kit.color} p-8 rounded-2xl text-center mb-6 transition-all`}>
+                            <div className="bg-white/50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 backdrop-blur-sm shadow-sm">
+                                <i className={`ph-fill ${kit.icon} ${kit.textColor} text-4xl`}></i>
+                            </div>
+                            <h2 className="text-2xl font-bold text-gray-800 mb-2">{kit.title}</h2>
+                            <p className="text-gray-600">這很正常，給自己一點時間。</p>
+                        </div>
+
+                        <h3 className="font-bold text-gray-700 mb-4 ml-2">試試看這些方法：</h3>
+                        <div className="space-y-4">
+                            {kit.advice.map((item, idx) => (
+                                <div key={idx} className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex gap-4 items-start">
+                                    <div className="mt-1 text-orange-400 bg-orange-50 p-2 rounded-lg">
+                                        <i className={`ph-fill ${item.icon} text-xl`}></i>
+                                    </div>
+                                    <div>
+                                        <p className="text-gray-700 leading-relaxed">{item.text}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="mt-8 text-center">
+                            <button 
+                                onClick={() => setMood(null)}
+                                className="text-gray-500 underline hover:text-orange-500 transition-colors"
+                            >
+                                重新選擇心情
+                            </button>
+                        </div>
+                    </div>
+                );
+            };
+
+            // View: Give Help
+            const GiveHelpView = () => (
+                <div className="animate-fade-in pb-20">
+                    <div className="bg-rose-50 p-6 rounded-2xl mb-8">
+                        <h2 className="text-2xl font-bold text-rose-800 mb-2">傳遞溫暖</h2>
+                        <p className="text-rose-600 mb-4">你的一句話，可能是別人今天的一道光。</p>
+                        
+                        <form onSubmit={handleSendMessage} className="space-y-4">
+                            <textarea
+                                value={newMessage}
+                                onChange={(e) => setNewMessage(e.target.value)}
+                                placeholder="寫下一些鼓勵或溫暖的話..."
+                                className="w-full p-4 rounded-xl border-2 border-rose-100 focus:border-rose-300 focus:outline-none focus:ring-0 resize-none h-32 text-gray-700"
+                                maxLength={100}
+                            />
+                            <div className="flex gap-2">
+                                <input 
+                                    type="text" 
+                                    value={newAuthor}
+                                    onChange={(e) => setNewAuthor(e.target.value)}
+                                    placeholder="署名 (選填)"
+                                    className="flex-1 p-3 rounded-xl border-2 border-rose-100 focus:border-rose-300 focus:outline-none text-gray-700"
+                                    maxLength={10}
+                                />
+                                <button 
+                                    type="submit"
+                                    className="bg-rose-500 text-white px-6 py-3 rounded-xl font-bold hover:bg-rose-600 transition-colors flex items-center gap-2 active:scale-95 transform"
+                                >
+                                    <i className="ph-bold ph-paper-plane-right text-lg"></i> 送出
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">
+                        <i className="ph-fill ph-chat-circle text-orange-500 text-xl"></i>
+                        最新的溫暖留言
+                    </h3>
+                    
+                    <div className="space-y-4">
+                        {messages.map((msg) => (
+                            <div key={msg.id} className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 transition-all hover:shadow-md">
+                                <p className="text-gray-800 text-lg mb-3 leading-relaxed">"{msg.text}"</p>
+                                <div className="flex justify-between items-center text-sm text-gray-500">
+                                    <span>— {msg.author}</span>
+                                    <button 
+                                        onClick={() => handleLike(msg.id)}
+                                        className="flex items-center gap-1 hover:text-rose-500 transition-colors group"
+                                    >
+                                        <i className={`text-lg ${msg.likes > 0 ? 'ph-fill text-rose-500' : 'ph-bold group-hover:text-rose-500'} ph-heart`}></i>
+                                        {msg.likes}
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+
+            // View: Resources
+            const ResourcesView = () => (
+                <div className="animate-fade-in">
+                    <h2 className="text-2xl font-bold text-gray-800 mb-6">求助資源</h2>
+                    <p className="text-gray-600 mb-6">尋求專業協助是勇敢的表現。以下資源隨時為你開放。</p>
+
+                    <div className="space-y-4">
+                        {[
+                            { name: "衛生福利部安心專線", phone: "1925", desc: "24小時免費心理諮詢服務 (依舊愛我)" },
+                            { name: "生命線協談專線", phone: "1995", desc: "24小時生命線協助 (要救救我)" },
+                            { name: "張老師專線", phone: "1980", desc: "心理輔導與諮商 (依舊幫您)" },
+                        ].map((res, idx) => (
+                            <div key={idx} className="bg-white p-5 rounded-xl shadow-sm border-l-4 border-sky-400 flex justify-between items-center transition-transform hover:translate-x-1">
+                                <div>
+                                    <h3 className="font-bold text-gray-800 text-lg">{res.name}</h3>
+                                    <p className="text-gray-500 text-sm">{res.desc}</p>
+                                </div>
+                                <a 
+                                    href={`tel:${res.phone}`}
+                                    className="bg-sky-100 text-sky-700 p-3 rounded-full hover:bg-sky-200 transition-colors"
+                                >
+                                    <i className="ph-fill ph-phone text-2xl"></i>
+                                </a>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="mt-8 bg-orange-50 p-6 rounded-2xl">
+                        <h3 className="font-bold text-orange-800 mb-2">溫馨提醒</h3>
+                        <p className="text-orange-700 text-sm leading-relaxed">
+                            如果您或身邊的人有緊急危險，請直接撥打 110 或 119 求助。
+                            本網站僅提供資訊與情緒支持，無法替代專業醫療診斷。
+                        </p>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="min-h-screen bg-slate-50 font-sans text-gray-900 pb-10">
+                    <NavBar />
+                    <main className="max-w-md mx-auto p-4 mt-2">
+                        {currentView === 'home' && <HomeView />}
+                        {currentView === 'needHelp' && <NeedHelpView />}
+                        {currentView === 'giveHelp' && <GiveHelpView />}
+                        {currentView === 'resources' && <ResourcesView />}
+                    </main>
+                    {toast && <Toast message={toast} />}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
